@@ -1,0 +1,84 @@
+# ==========================================
+# 1. Fejlesztőkörnyezetek (IDE) & Operációs rendszer
+# ==========================================
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.classpath
+.project
+.settings/
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# ==========================================
+# 2. Java / Spring Boot (Maven & Gradle)
+# ==========================================
+**/target/
+**/*.class
+**/*.jar
+**/*.war
+**/*.ear
+**/*.log
+.gradle/
+**/build/
+logs/
+
+# Maven Wrapper megtartása
+!/**/mvnw
+!/**/mvnw.cmd
+!/**/.mvn/wrapper/maven-wrapper.jar
+
+# ==========================================
+# 3. Felhasználói feltöltések (futásidejű fájlok)
+# ==========================================
+backend/uploads/
+uploads/
+
+# ==========================================
+# 4. Flutter / Dart
+# ==========================================
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.packages
+**/.pub/
+**/.pub-cache/
+**/coverage/
+
+# Platform-specifikus generált fájlok (Android / iOS / Web / Desktop)
+**/android/.gradle/
+**/android/app/build/
+**/android/app/local.properties
+**/android/key.properties
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/App.framework
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Flutter.podspec
+**/ios/Runner.xcworkspace/
+**/macos/Flutter/ephemeral/
+**/windows/flutter/ephemeral/
+**/linux/flutter/ephemeral/
+**/web/build/
+
+# ==========================================
+# 5. Biztonság, titkok & helyi konfigurációk
+# ==========================================
+.env
+.env.*
+*.env
+*.pem
+*.key
+*.jks
+*.p12
+*.keystore
+application-local.properties
+application-local.yml
+application-local.yaml
+application-dev.properties
+application-dev.yml
+application-dev.yaml
