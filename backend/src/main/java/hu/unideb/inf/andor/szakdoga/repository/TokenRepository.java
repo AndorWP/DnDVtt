@@ -15,4 +15,6 @@ public interface TokenRepository extends JpaRepository<Token, Long> {
 
     Optional<Token> findByLobbyJoinCodeAndTokenId(String joinCode, String tokenId);
 
+    void deleteByLobbyId(Long lobbyId);
+
 }

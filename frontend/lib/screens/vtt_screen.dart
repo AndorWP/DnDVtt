@@ -7,6 +7,8 @@ import '../services/api_service.dart';
 import '../services/websocket_service.dart';
 import '../widgets/token_form_dialog.dart';
 import '../widgets/vtt_grid_painter.dart';
+import '../models/dice_roll.dart';
+import '../widgets/dice_roller_dialog.dart';
 
 class VttScreen extends StatefulWidget {
   final String joinCode;
@@ -37,6 +39,7 @@ class VttScreen extends StatefulWidget {
 }
 
 class _VttScreenState extends State<VttScreen> {
+  final List<DiceRoll> _rollHistory = [];
   late double _cellSize;
   late double _gridOffsetX;
   late double _gridOffsetY;
@@ -180,6 +183,51 @@ class _VttScreenState extends State<VttScreen> {
           t.position = _snapToGrid(t.position);
         }
       });
+    } else if (type == 'LOBBY_DELETED') {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('A DM törölte ezt a kampányt.'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+        Navigator.of(context).pop();
+      }
+    }
+     else if (type == 'DICE_ROLL' || type == 'DICE_SECRET_ROLL') {
+      final DiceRoll roll = DiceRoll.fromJson(jsonDecode(message['content']));
+      setState(() {
+        _rollHistory.add(roll);
+      });
+      if (mounted) {
+        final labelPart = (roll.label != null && roll.label!.isNotEmpty) ? ' [${roll.label}]' : '';
+        final prefix = roll.secret ? '🔒 Titkos DM dobás' : '🎲 ${roll.rollerUsername}';
+        final natTag = roll.isNat20
+            ? ' — KRITIKUS (NAT 20)!'
+            : (roll.isNat1 ? ' — BALSZERENCSE (NAT 1)!' : '');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '$prefix$labelPart: ${roll.notation} = ${roll.total} (${roll.rolls.join(", ")})$natTag',
+            ),
+            backgroundColor: roll.secret
+                ? Colors.amber[900]
+                : (roll.isNat20
+                    ? Colors.green[700]
+                    : (roll.isNat1 ? Colors.red[700] : Colors.deepPurple)),
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    } else if (type == 'DICE_SECRET_NOTICE' && !_isDm) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('🎲 ${message['content']}'),
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
     }
   }
 
@@ -327,7 +375,8 @@ class _VttScreenState extends State<VttScreen> {
         );
       },
     );
-
+    sizeCtrl.dispose();
+    
     if (saved == true) {
       final ok = await _apiService.updateLobbyGrid(
         widget.joinCode,
@@ -366,7 +415,7 @@ class _VttScreenState extends State<VttScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Harci térkép kezelése'),
         content: const Text(
-          'Válassz ki egy képfájlt (.jpg, .png, .webp) az eszközödről a játéktér háttereként.',
+          'Válassz ki egy képfájlt (.jpg, .png) az eszközödről a játéktér háttereként.',
         ),
         actionsAlignment: MainAxisAlignment.spaceBetween,
         actions: [
@@ -660,6 +709,11 @@ class _VttScreenState extends State<VttScreen> {
               tooltip: 'Térkép beállítása',
             ),
           ],
+            IconButton(
+              onPressed: _openDiceRollerDialog,
+              icon: const Icon(Icons.casino),
+              tooltip: 'Kockadobás',
+          ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -753,6 +807,24 @@ class _VttScreenState extends State<VttScreen> {
                 ),
               ),
             ),
+    );
+  }
+
+    Future<void> _openDiceRollerDialog() async {
+    final selection = await showDialog<DiceRollSelection>(
+      context: context,
+      builder: (_) => DiceRollerDialog(isDm: _isDm),
+    );
+    if (selection == null) return;
+
+    _wsService.sendDiceRoll(
+      joinCode: widget.joinCode,
+      sender: widget.currentUsername,
+      sides: selection.sides,
+      count: selection.count,
+      modifier: selection.modifier,
+      label: selection.label,
+      secret: selection.secret,
     );
   }
 }

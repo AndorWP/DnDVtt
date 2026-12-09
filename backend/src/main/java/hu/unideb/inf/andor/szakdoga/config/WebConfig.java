@@ -6,6 +6,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.nio.file.Paths;
 
+//Nyílvánosan elérhetővé teszi a szerveren tárolt 'uploads' mappát statikus fájlok kiszolgálásához
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
 

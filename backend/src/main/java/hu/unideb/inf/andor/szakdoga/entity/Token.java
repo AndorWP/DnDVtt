@@ -1,10 +1,7 @@
 package hu.unideb.inf.andor.szakdoga.entity;
 
-import jakarta.persistence.Entity;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 //A térképen mozgó bábuk entitása
@@ -18,7 +15,7 @@ public class Token {
     private Long id;
 
     @Column(nullable = false)
-    private String tokenId; // Kliens oldali azonosító (pl. "1", "2")
+    private String tokenId; //Kliens oldali azonosító
 
     @Column(nullable = false)
     private String name;

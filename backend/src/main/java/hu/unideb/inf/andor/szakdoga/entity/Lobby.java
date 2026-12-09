@@ -1,7 +1,6 @@
 package hu.unideb.inf.andor.szakdoga.entity;
 
 import jakarta.persistence.*;
-import lombok.Cleanup;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;

@@ -5,12 +5,13 @@ import 'api_service.dart';
 
 class WebSocketService {
   StompClient? _stompClient;
-  final token = ApiService.authToken;
   // Csatlakozás a szerverhez és feliratkozás a szoba csatornájára
   void connect({
     required String joinCode,
     required Function(Map<String, dynamic>) onMessageReceived,
   }) {
+      final token = ApiService.authToken;
+
     _stompClient = StompClient(
       config: StompConfig(
         url: AppConfig.wsUrl,
@@ -19,6 +20,25 @@ class WebSocketService {
         : const {},
         onConnect: (StompFrame frame) {
           print('STOMP WebSocket sikeresen csatlakozva!');
+
+            // Publikus szoba csatorna
+          _stompClient?.subscribe(
+            destination: '/topic/lobby/$joinCode',
+            callback: (frame) {
+              if (frame.body != null) {
+                onMessageReceived(jsonDecode(frame.body!));
+              }
+            },
+          );
+          // Privát felhasználói csatorna (pl. DM titkos dobásokhoz)
+          _stompClient?.subscribe(
+            destination: '/user/queue/lobby/$joinCode',
+            callback: (frame) {
+              if (frame.body != null) {
+                onMessageReceived(jsonDecode(frame.body!));
+              }
+            },
+          );
 
           // Feliratkozás a specifikus szoba csatornájára: /topic/lobby/{joinCode}
           _stompClient?.subscribe(
@@ -47,7 +67,7 @@ class WebSocketService {
         body: jsonEncode({
           'sender': sender,
           'content': content,
-          'type': 'TOKEN_MOVE',
+          'type': type,
         }),
       );
     } else {
@@ -58,6 +78,25 @@ class WebSocketService {
   // Kapcsolat bontása kilépéskor
   void disconnect() {
     _stompClient?.deactivate();
+  }
+
+    void sendDiceRoll({
+    required String joinCode,
+    required String sender,
+    required int sides,
+    int count = 1,
+    int modifier = 0,
+    String? label,
+    bool secret = false,
+  }) {
+    final payload = jsonEncode({
+      'sides': sides,
+      'count': count,
+      'modifier': modifier,
+      'label': label,
+      'secret': secret,
+    });
+    sendMessage(joinCode, sender, payload, type: 'DICE_ROLL');
   }
   
 }

@@ -33,6 +33,14 @@ public class SecurityConfig {
 
     private final SecretKey jwtSecretKey;
     private final List<String> allowedOrigins;
+    /*
+    jwtSecret: Beolvassa a JWT tokenek aláírásához használt titkos kulcsot
+    allowedOrigins: Beolvassa azoknak a domaineknek a listáját,
+                    ahonnan engedélyezettek a böngészős kérések (CORS).
+    SecretKeySpec: A szöveges formátumban érkező jwtSecret kulcsot UTF-8 bájtokká alakítja,
+                    és készít belőle egy HMAC-SHA256 algoritmussal
+                    használható kriptográfiai kulcsobjektumot (this.jwtSecretKey).
+     */
 
     public SecurityConfig(@Value("${app.jwt.secret}") String jwtSecret,
                           @Value("${app.cors.allowed-origins:http://localhost:*,http://127.0.0.1:*}")
@@ -44,6 +52,7 @@ public class SecurityConfig {
         this.allowedOrigins = allowedOrigins;
     }
 
+    //HTTP kéréseket ellenőrzi mielőtt elérnék a kontrollereket
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         return http
@@ -53,7 +62,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
-                        .requestMatchers("/ws-vtt/**").permitAll() // Handshake; authenticate STOMP CONNECT separately
+                        .requestMatchers("/ws-vtt/**").permitAll() // kézfogás: külön-külön hitelesíti a STOMP CONNECT-et
                         .anyRequest().authenticated()
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()))
@@ -76,7 +85,9 @@ public class SecurityConfig {
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
     }
-
+    //CORS(Cross-Origin Resource Sharing) böngésző biztonsági mechanizmusa
+    // szabályozza, hogy a weboldal szkriptjei hozzáférhetnek-e más forrásból
+    //származó erőforrásokhoz
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();

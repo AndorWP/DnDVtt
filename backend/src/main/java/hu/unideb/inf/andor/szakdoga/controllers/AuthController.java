@@ -29,12 +29,14 @@ public class AuthController {
         this.jwtService = jwtService;
     }
 
+    //regisztráló metodus, ha létezik a név akkor visszatér a megfelelő errorral
+    //ha nem, akkor kér egy jelszót, elmenti a felhasználót, és generál hozzá egy jwt-t
     @PostMapping("/register")
     public ResponseEntity<?> register(@Valid @RequestBody AuthRequest request) {
         String username = request.username().trim();
         if (appUserRepository.findByUsername(username).isPresent()) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(Map.of("error", "A felhasználónév már foglalt."));
+                    .body(Map.of("error", "Username already taken."));
         }
 
         AppUser user = new AppUser();
@@ -55,7 +57,7 @@ public class AuthController {
 
         if (user == null || !passwordEncoder.matches(request.password(), user.getPassword())) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(Map.of("error", "Hibás felhasználónév vagy jelszó."));
+                    .body(Map.of("error", "Wrong username or password."));
         }
 
         String token = jwtService.generateToken(user);

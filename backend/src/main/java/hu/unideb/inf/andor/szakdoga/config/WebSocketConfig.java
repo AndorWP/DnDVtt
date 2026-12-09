@@ -19,7 +19,10 @@ import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 
 import java.util.List;
-
+/*
+Ez az osztály a WebSocket konfigurációs osztálya. JWT-alapú hitelesítéssel biztosítva van.
+Bekapcsolja a WebSocket üzenetközvetítő támogatását STOMP-protokollon keresztül.
+ */
 @Configuration
 @EnableWebSocketMessageBroker
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
@@ -33,20 +36,39 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         this.jwtDecoder = jwtDecoder;
         this.allowedOrigins = allowedOrigins;
     }
+    /*
+    Létrehoz egy memóriában futó üzenetközvetítőt.
+    A szerver minden olyan üzenetet, aminek a célcíme /topic-kal kezdődik,
+     szétküld az összes olyan kliensnek, aki feliratkozott erre a csatornára.
 
+     Meghatározza, hogy a klienstől érkező üzenetek közül melyikeket kell a szerver oldali
+     @MessageMapping kontroller metódusokhoz irányítani
+     */
     @Override
     public void configureMessageBroker(MessageBrokerRegistry config) {
         config.enableSimpleBroker("/topic");
         config.setApplicationDestinationPrefixes("/app");
+        config.setUserDestinationPrefix("/user");
     }
+    /*
+    Csatlakozási végpontok beállítása.
+    /ws-vtt: Ezen az URL-en keresztül tudnak a kliensek WebSocket-kapcsolatot nyitni a szerverrel,
+     és itt állítja be a CORS-engedélyeket is (setAllowedOriginPatterns).
 
+     withSockJS(): fallback megoldás, ez pedig a tiszta, szabványos WebSocket kapcsolatot engedélyezi
+     */
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         String[] origins = allowedOrigins.toArray(String[]::new);
         registry.addEndpoint("/ws-vtt").setAllowedOriginPatterns(origins).withSockJS();
         registry.addEndpoint("/ws-vtt").setAllowedOriginPatterns(origins);
     }
+    /*
+    JWT hitelesítés a WebSocket csatornán. ChannelInterceptor() minden bejövő STOMP üzenetcsomagot
+    megvizgsál feldolgozás előtt.
 
+    MessageException: ha valaki hitelesítés nélkül próbál üzenetet küldeni vagy csatornára feliratkozni.
+     */
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
         registration.interceptors(new ChannelInterceptor() {
@@ -62,7 +84,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                         throw new MessagingException("Missing or invalid Authorization header");
                     }
                     String token = authHeader.substring(7);
-                    Jwt jwt = jwtDecoder.decode(token); // throws JwtException if invalid/expired
+                    Jwt jwt = jwtDecoder.decode(token); //JwtException: ezt dobja ha hibás/lejárt
                     accessor.setUser(new JwtAuthenticationToken(jwt));
                 } else if ((StompCommand.SEND.equals(accessor.getCommand())
                         || StompCommand.SUBSCRIBE.equals(accessor.getCommand()))

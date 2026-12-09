@@ -3,6 +3,7 @@ package hu.unideb.inf.andor.szakdoga.controllers;
 import hu.unideb.inf.andor.szakdoga.dto.CreateLobbyRequest;
 import hu.unideb.inf.andor.szakdoga.dto.LobbyDto;
 import hu.unideb.inf.andor.szakdoga.dto.TokenDto;
+import hu.unideb.inf.andor.szakdoga.dto.UpdateLobbyRequest;
 import hu.unideb.inf.andor.szakdoga.repository.LobbyRepository;
 import hu.unideb.inf.andor.szakdoga.services.LobbyService;
 import hu.unideb.inf.andor.szakdoga.services.TokenService;
@@ -28,11 +29,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 @RestController
 @RequestMapping("/api/lobbies")
 public class LobbyController {
-    private static final Map<String, String> ALLOWED_IMAGE_TYPES = Map.of(
-            "image/png", ".png",
-            "image/jpeg", ".jpg",
-            "image/webp", ".webp"
-    );
+
     private final LobbyService lobbyService;
     private final TokenService tokenService;
     private final SimpMessagingTemplate messagingTemplate;
@@ -53,6 +50,19 @@ public class LobbyController {
 
     // Lobby kezelés (LobbyService)
 
+    @GetMapping
+    public ResponseEntity<List<LobbyDto>> getUserLobbies(@AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(lobbyService.getUserLobbies(extractUserId(jwt)));
+    }
+
+    @GetMapping("/{joinCode}")
+    public ResponseEntity<LobbyDto> getLobby(@PathVariable String joinCode,
+                                             @AuthenticationPrincipal Jwt jwt) {
+        return lobbyService.getLobbyForUser(joinCode, extractUserId(jwt))
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
     @PostMapping
     public ResponseEntity<LobbyDto> createLobby(@RequestBody CreateLobbyRequest request,
                                                 @AuthenticationPrincipal Jwt jwt) {
@@ -61,14 +71,37 @@ public class LobbyController {
     }
 
     @PostMapping("/join/{joinCode}")
-    public ResponseEntity<LobbyDto> joinLobby(@PathVariable String joinCode) {
-        return lobbyService.joinLobby(joinCode)
+    public ResponseEntity<LobbyDto> joinLobby(@PathVariable String joinCode,
+                                              @AuthenticationPrincipal Jwt jwt) {
+        return lobbyService.joinLobby(joinCode, extractUserId(jwt))
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    // Token CRUD műveletek (TokenService)
+    @PutMapping("/{lobbyId}")
+    public ResponseEntity<LobbyDto> renameLobby(@PathVariable Long lobbyId,
+                                                @RequestBody UpdateLobbyRequest request,
+                                                @AuthenticationPrincipal Jwt jwt) {
+        LobbyDto updated = lobbyService.renameLobby(lobbyId, request.name(), extractUserId(jwt));
+        return ResponseEntity.ok(updated);
+    }
 
+    @DeleteMapping("/{lobbyId}")
+    public ResponseEntity<Void> deleteLobby(@PathVariable Long lobbyId,
+                                            @AuthenticationPrincipal Jwt jwt) {
+        String joinCode = lobbyService.deleteLobby(lobbyId, extractUserId(jwt));
+        broadcastTokenEvent(joinCode, "LOBBY_DELETED", joinCode);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{lobbyId}/leave")
+    public ResponseEntity<Void> leaveLobby(@PathVariable Long lobbyId,
+                                           @AuthenticationPrincipal Jwt jwt) {
+        lobbyService.leaveLobby(lobbyId, extractUserId(jwt));
+        return ResponseEntity.noContent().build();
+    }
+
+    // Token CRUD műveletek (TokenService)
     @GetMapping("/{joinCode}/tokens")
     public List<TokenDto> getLobbyTokens(@PathVariable String joinCode) {
         return tokenService.getTokensByJoinCode(joinCode);
@@ -154,9 +187,18 @@ public class LobbyController {
         Path uploadDir = Paths.get("uploads/maps").toAbsolutePath().normalize();
         Files.createDirectories(uploadDir);
 
-        // Use only a generated UUID + whitelisted extension (never trust client filename)
+        /*
+        Biztonságos fájlnév generálása, a felhasználó által feltöltött eredeti fájlnevet soha nem
+        tekithetjuk biztonságosnak. Generálunk egy véletlenszerű egyedi UUID azonositot, és
+        hozzáfűzi az ellenőrzött, engedélyezett kiterjesztést
+         */
         String uniqueFilename = UUID.randomUUID() + extension;
+
+        //összefűzzük a célmappa elérési útvonalát az új fájlnévvel
+        //.normalize() feloldja és letisztitja az esetlegesen előforduló relativ hivatkozásokat
         Path targetPath = uploadDir.resolve(uniqueFilename).normalize();
+
+        //path traversal elleni védelem
         if (!targetPath.startsWith(uploadDir)) {
             return ResponseEntity.badRequest().build();
         }
@@ -196,11 +238,11 @@ public class LobbyController {
 
         LobbyDto updated = lobbyService.updateLobbyGrid(joinCode, gridSize, gridOffsetX, gridOffsetY);
 
-        String jsonPayload = String.format(
-                java.util.Locale.US,
-                "{\"gridSize\":%.2f,\"gridOffsetX\":%.2f,\"gridOffsetY\":%.2f}",
-                gridSize, gridOffsetX, gridOffsetY
-        );
+        String jsonPayload = objectMapper.writeValueAsString(Map.of(
+                "gridSize", gridSize,
+                "gridOffsetX", gridOffsetX,
+                "gridOffsetY", gridOffsetY
+        ));
         broadcastTokenEvent(joinCode, "GRID_UPDATE", jsonPayload);
 
         return ResponseEntity.ok(updated);

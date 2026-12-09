@@ -1,6 +1,7 @@
 import 'dart:convert';
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import '../models/lobby.dart';
 import '../models/token.dart';
 import '../config/app_config.dart';
 
@@ -53,7 +54,42 @@ class ApiService {
     }
   }
 
-  Future<JsonMap?> createLobby(String name) async {
+  Future<List<Lobby>?> getUserLobbies() async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/lobbies'),
+        headers: _authHeaders(jsonContent: false),
+      );
+      if (response.statusCode == 200) {
+        final List<dynamic> list = jsonDecode(response.body) as List<dynamic>;
+        return list
+            .map((item) => Lobby.fromJson(item as JsonMap))
+            .toList();
+      }
+      return null;
+    } catch (e) {
+      debugPrint("Hiba a kampányok lekérésekor: $e");
+      return null;
+    }
+  }
+
+  Future<Lobby?> getLobby(String joinCode) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/lobbies/$joinCode'),
+        headers: _authHeaders(jsonContent: false),
+      );
+      if (response.statusCode == 200) {
+        return Lobby.fromJson(jsonDecode(response.body) as JsonMap);
+      }
+      return null;
+    } catch (e) {
+      debugPrint("Hiba a kampány lekérésekor: $e");
+      return null;
+    }
+  }
+
+  Future<Lobby?> createLobby(String name) async {
     try {
       final response = await http.post(
         Uri.parse('$baseUrl/lobbies'),
@@ -61,28 +97,71 @@ class ApiService {
         body: jsonEncode({'name': name}),
       );
       if (response.statusCode == 200) {
-        return jsonDecode(response.body) as JsonMap;
+        return Lobby.fromJson(jsonDecode(response.body) as JsonMap);
       }
       return null;
     } catch (e) {
-      print("Hiba szoba létrehozásakor: $e");
+      debugPrint("Hiba szoba létrehozásakor: $e");
       return null;
     }
   }
 
-  Future<JsonMap?> joinLobby(String joinCode) async {
+  Future<Lobby?> joinLobby(String joinCode) async {
     try {
       final response = await http.post(
         Uri.parse('$baseUrl/lobbies/join/$joinCode'),
         headers: _authHeaders(jsonContent: false),
       );
       if (response.statusCode == 200) {
-        return jsonDecode(response.body) as JsonMap;
+        return Lobby.fromJson(jsonDecode(response.body) as JsonMap);
       }
       return null;
     } catch (e) {
-      print("Hiba csatlakozáskor: $e");
+      debugPrint("Hiba csatlakozáskor: $e");
       return null;
+    }
+  }
+
+  Future<Lobby?> renameLobby(int lobbyId, String newName) async {
+    try {
+      final response = await http.put(
+        Uri.parse('$baseUrl/lobbies/$lobbyId'),
+        headers: _authHeaders(),
+        body: jsonEncode({'name': newName}),
+      );
+      if (response.statusCode == 200) {
+        return Lobby.fromJson(jsonDecode(response.body) as JsonMap);
+      }
+      return null;
+    } catch (e) {
+      debugPrint("Hiba kampány átnevezésekor: $e");
+      return null;
+    }
+  }
+
+  Future<bool> deleteLobby(int lobbyId) async {
+    try {
+      final response = await http.delete(
+        Uri.parse('$baseUrl/lobbies/$lobbyId'),
+        headers: _authHeaders(jsonContent: false),
+      );
+      return response.statusCode == 204 || response.statusCode == 200;
+    } catch (e) {
+      debugPrint("Hiba kampány törlésekor: $e");
+      return false;
+    }
+  }
+
+  Future<bool> leaveLobby(int lobbyId) async {
+    try {
+      final response = await http.delete(
+        Uri.parse('$baseUrl/lobbies/$lobbyId/leave'),
+        headers: _authHeaders(jsonContent: false),
+      );
+      return response.statusCode == 204 || response.statusCode == 200;
+    } catch (e) {
+      debugPrint("Hiba kampányból kilépéskor: $e");
+      return false;
     }
   }
 
